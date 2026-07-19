@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏍 Moto Weather Route</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #222537;
+    --border: #2d3148;
+    --text: #e8eaf0;
+    --text-muted: #7880a0;
+    --accent: #f0a500;
+    --good: #22c55e;
+    --caution: #f59e0b;
+    --bad: #ef4444;
+    --good-bg: rgba(34,197,94,0.12);
+    --caution-bg: rgba(245,158,11,0.12);
+    --bad-bg: rgba(239,68,68,0.12);
+    --radius: 10px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  header h1 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--accent);
+  }
+  header span { font-size: 1.5rem; }
+
+  /* ── Main container ── */
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+
+  /* ── Inputs ── */
+  .input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 600px) {
+    .input-grid { grid-template-columns: 1fr; }
+  }
+  .input-group { display: flex; flex-direction: column; gap: 4px; }
+  .input-group label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  input[type="text"], input[type="datetime-local"], input[type="password"] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 8px 11px;
+    font-size: 0.9rem;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--text-muted); }
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.7);
+    cursor: pointer;
+  }
+
+  .api-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    margin-bottom: 12px;
+  }
+  .api-row .input-group { flex: 1; }
+
+  .btn {
+    background: var(--accent);
+    color: #111;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 22px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    white-space: nowrap;
+    flex-shrink: 0;
+    align-self: flex-end;
+  }
+  .btn:hover { opacity: 0.88; }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Map ── */
+  #map {
+    height: 420px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    margin-bottom: 14px;
+    background: #12151f;
+  }
+  @media (max-width: 600px) { #map { height: 300px; } }
+
+  /* ── Loading / Error ── */
+  .status-bar {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+    font-size: 0.88rem;
+  }
+  .status-bar.loading {
+    display: flex;
+    background: rgba(240,165,0,0.1);
+    border: 1px solid rgba(240,165,0,0.3);
+    color: var(--accent);
+  }
+  .status-bar.error {
+    display: flex;
+    background: var(--bad-bg);
+    border: 1px solid rgba(239,68,68,0.35);
+    color: var(--bad);
+  }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(240,165,0,0.3);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Recommendation banner ── */
+  #recommendation {
+    display: none;
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 14px;
+    border: 1px solid;
+  }
+  #recommendation.good {
+    background: var(--good-bg);
+    border-color: rgba(34,197,94,0.35);
+  }
+  #recommendation.caution {
+    background: var(--caution-bg);
+    border-color: rgba(245,158,11,0.35);
+  }
+  #recommendation.bad {
+    background: var(--bad-bg);
+    border-color: rgba(239,68,68,0.35);
+  }
+  .rec-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .rec-label {
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .rec-label.good { color: var(--good); }
+  .rec-label.caution { color: var(--caution); }
+  .rec-label.bad { color: var(--bad); }
+  .rec-icon { font-size: 2rem; }
+  .rec-subtitle {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+
+  /* ── Warnings ── */
+  #warnings { display: none; margin-bottom: 14px; }
+  .warnings-list { display: flex; flex-direction: column; gap: 8px; }
+  .warning-chip {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: rgba(245,158,11,0.1);
+    border: 1px solid rgba(245,158,11,0.3);
+    border-radius: 8px;
+    padding: 10px 13px;
+    font-size: 0.85rem;
+    color: var(--caution);
+  }
+  .warning-chip.danger {
+    background: rgba(239,68,68,0.1);
+    border-color: rgba(239,68,68,0.3);
+    color: var(--bad);
+  }
+  .warning-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+
+  /* ── Waypoint table ── */
+  #waypoints { display: none; }
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    min-width: 560px;
+  }
+  thead tr { border-bottom: 1px solid var(--border); }
+  th {
+    text-align: left;
+    padding: 6px 10px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+
+  .num-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .num-badge.good { background: var(--good); }
+  .num-badge.caution { background: var(--caution); }
+  .num-badge.bad { background: var(--bad); }
+
+  .status-dot {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+  .status-dot.good { background: var(--good); }
+  .status-dot.caution { background: var(--caution); }
+  .status-dot.bad { background: var(--bad); }
+
+  .place-name {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
+  }
+  .reasons { font-size: 0.72rem; color: var(--text-muted); }
+
+  /* ── Hourly forecast ── */
+  #hourly { display: none; }
+  .forecast-scroll {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .hour-card {
+    flex-shrink: 0;
+    width: 76px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 0.75rem;
+    transition: border-color 0.2s;
+  }
+  .hour-card.best-window {
+    border-color: var(--good);
+    background: rgba(34,197,94,0.08);
+  }
+  .hour-card.caution-window {
+    border-color: var(--caution);
+    background: rgba(245,158,11,0.06);
+  }
+  .hour-card.bad-window {
+    border-color: rgba(239,68,68,0.4);
+  }
+  .hour-time { font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .hour-icon { font-size: 1.3rem; margin: 3px 0; }
+  .hour-temp { font-weight: 600; margin-bottom: 2px; }
+  .hour-temp.good { color: var(--good); }
+  .hour-temp.caution { color: var(--caution); }
+  .hour-temp.bad { color: var(--bad); }
+  .hour-detail { color: var(--text-muted); font-size: 0.68rem; line-height: 1.4; }
+
+  .best-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--good);
+    text-align: center;
+    margin-bottom: 8px;
+    display: none;
+  }
+
+  /* ── Leaflet marker override ── */
+  .leaflet-marker-icon.custom-marker {
+    border: none !important;
+    background: none !important;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span>🏍</span>
+  <h1>Moto Weather Route</h1>
+</header>
+
+<main>
+  <!-- Input card -->
+  <div class="card">
+    <div class="card-title">Route planen</div>
+    <div class="input-grid">
+      <div class="input-group">
+        <label>Startpunkt</label>
+        <input type="text" id="start" placeholder="z.B. München Hauptbahnhof" autocomplete="off">
+      </div>
+      <div class="input-group">
+        <label>Ziel</label>
+        <input type="text" id="end" placeholder="z.B. Stuttgart Marktplatz" autocomplete="off">
+      </div>
+      <div class="input-group">
+        <label>Fahrtzeit</label>
+        <input type="datetime-local" id="ride-time">
+      </div>
+      <div class="input-group" style="justify-content: flex-end; flex-direction: row; align-items: flex-end; gap: 8px;">
+        <button class="btn" id="go-btn" onclick="checkRoute()">Route prüfen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="status-bar" id="status-bar">
+    <div class="spinner" id="spinner"></div>
+    <span id="status-text">Lade…</span>
+  </div>
+
+  <!-- Map -->
+  <div id="map"></div>
+
+  <!-- Recommendation -->
+  <div id="recommendation">
+    <div class="rec-header">
+      <span class="rec-icon" id="rec-icon"></span>
+      <div class="rec-label" id="rec-label"></div>
+      <div>
+        <div style="font-weight:700; font-size:1rem;" id="rec-title"></div>
+        <div class="rec-subtitle" id="rec-subtitle"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Warnings -->
+  <div id="warnings" class="card">
+    <div class="card-title">⚠ Warnungen</div>
+    <div class="warnings-list" id="warnings-list"></div>
+  </div>
+
+  <!-- Waypoints table -->
+  <div id="waypoints" class="card">
+    <div class="card-title">Wegpunkte</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Ort</th>
+            <th>Temp</th>
+            <th>Gefühlt</th>
+            <th>Regen %</th>
+            <th>Niederschlag</th>
+            <th>Wind</th>
+            <th>Böen</th>
+            <th>Sicht</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="waypoints-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Hourly forecast -->
+  <div id="hourly" class="card">
+    <div class="card-title">Stündliche Vorhersage (12h ab Fahrtbeginn)</div>
+    <div class="best-label" id="best-label">✓ Bestes Fahrtfenster hervorgehoben</div>
+    <div class="forecast-scroll" id="forecast-strip"></div>
+  </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+
+// ── Config ──────────────────────────────────────────────────────────────────
+const SAMPLE_COUNT = 8;
+const NOMINATIM_DELAY = 250; // ms between reverse geocode calls
+
+// ── State ───────────────────────────────────────────────────────────────────
+let map, routeLayer, markerLayer;
+
+// ── Init ────────────────────────────────────────────────────────────────────
+(function init() {
+  // Default ride time = now rounded to next hour
+  const now = new Date();
+  now.setMinutes(0, 0, 0);
+  now.setHours(now.getHours() + 1);
+  document.getElementById('ride-time').value = toLocalISO(now);
+
+  // Init Leaflet map
+  map = L.map('map', { zoomControl: true }).setView([48.1, 11.6], 7);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap contributors © CARTO',
+    maxZoom: 19
+  }).addTo(map);
+
+  routeLayer = L.layerGroup().addTo(map);
+  markerLayer = L.layerGroup().addTo(map);
+
+  // Enter on inputs
+  ['start','end','ride-time'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') checkRoute();
+    });
+  });
+})();
+
+// ── Main entry ───────────────────────────────────────────────────────────────
+async function checkRoute() {
+  const orsKey = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjM3ZWRhMTU0ZjdjYzQ5ODhiYTVmYzg2OTYyYTE5N2FhIiwiaCI6Im11cm11cjY0In0=';
+  const startText = document.getElementById('start').value.trim();
+  const endText = document.getElementById('end').value.trim();
+  const rideTimeStr = document.getElementById('ride-time').value;
+
+  if (!startText || !endText) { showError('Bitte Start und Ziel eingeben.'); return; }
+  if (!rideTimeStr) { showError('Bitte Fahrtzeit wählen.'); return; }
+
+  const rideTime = new Date(rideTimeStr);
+  const btn = document.getElementById('go-btn');
+  btn.disabled = true;
+  hideResults();
+  routeLayer.clearLayers();
+  markerLayer.clearLayers();
+
+  try {
+    setStatus('Geocodiere Adressen…');
+    const [fromCoord, toCoord] = await Promise.all([
+      geocode(startText, orsKey),
+      geocode(endText, orsKey)
+    ]);
+
+    setStatus('Berechne Route…');
+    const routeData = await getRoute(fromCoord, toCoord, orsKey);
+    const coords = routeData.features[0].geometry.coordinates; // [lon,lat]
+
+    // Draw route
+    const latlngs = coords.map(c => [c[1], c[0]]);
+    const polyline = L.polyline(latlngs, { color: '#3b82f6', weight: 4, opacity: 0.85 });
+    routeLayer.addLayer(polyline);
+    map.fitBounds(polyline.getBounds(), { padding: [30, 30] });
+
+    // Sample points
+    const sampled = samplePoints(coords, SAMPLE_COUNT);
+
+    setStatus('Lade Wetterdaten…');
+    const weatherPromises = sampled.map(([lon, lat]) => getWeather(lat, lon, rideTime));
+    const weathers = await Promise.all(weatherPromises);
+
+    setStatus('Reverse-Geocodiere Wegpunkte…');
+    const names = [];
+    for (let i = 0; i < sampled.length; i++) {
+      const [lon, lat] = sampled[i];
+      const name = await reverseGeocode(lat, lon);
+      names.push(name);
+      if (i < sampled.length - 1) await sleep(NOMINATIM_DELAY);
+    }
+
+    // Evaluate each point
+    const evaluations = weathers.map(evaluatePoint);
+
+    // Overall recommendation
+    const rec = overallRecommendation(evaluations);
+
+    // Warnings
+    const warnings = collectWarnings(weathers, evaluations, rideTime);
+
+    // Hourly forecast (midpoint)
+    const midIdx = Math.floor(sampled.length / 2);
+    const [mlon, mlat] = sampled[midIdx];
+
+    setStatus('Lade stündliche Vorhersage…');
+    const hourlyData = await getHourlyForecast(mlat, mlon, rideTime);
+
+    // ── Render ──
+    renderMarkers(sampled, evaluations);
+    renderRecommendation(rec);
+    renderWarnings(warnings);
+    renderTable(sampled, names, weathers, evaluations);
+    renderHourly(hourlyData, rideTime);
+
+    clearStatus();
+  } catch (err) {
+    showError(err.message || 'Unbekannter Fehler.');
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ── API: Geocoding ────────────────────────────────────────────────────────────
+async function geocode(text, apiKey) {
+  const url = `https://api.openrouteservice.org/geocode/search?api_key=${encodeURIComponent(apiKey)}&text=${encodeURIComponent(text)}&size=1&lang=de`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Geocoding fehlgeschlagen für "${text}": HTTP ${res.status}`);
+  const data = await res.json();
+  if (!data.features || data.features.length === 0) {
+    throw new Error(`Ort nicht gefunden: "${text}"`);
+  }
+  return data.features[0].geometry.coordinates; // [lon, lat]
+}
+
+// ── API: Routing ──────────────────────────────────────────────────────────────
+async function getRoute(from, to, apiKey) {
+  const url = `https://api.openrouteservice.org/v2/directions/driving-car/geojson`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': apiKey,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ coordinates: [from, to] })
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Routing fehlgeschlagen: HTTP ${res.status}. ${errText.slice(0, 120)}`);
+  }
+  return res.json();
+}
+
+// ── API: Weather ──────────────────────────────────────────────────────────────
+async function getWeather(lat, lon, rideTime) {
+  const params = new URLSearchParams({
+    latitude: lat.toFixed(5),
+    longitude: lon.toFixed(5),
+    hourly: [
+      'temperature_2m','apparent_temperature','precipitation_probability',
+      'precipitation','windspeed_10m','windgusts_10m','visibility','weathercode','is_day'
+    ].join(','),
+    daily: 'sunrise,sunset',
+    timezone: 'auto',
+    forecast_days: '3'
+  });
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+  if (!res.ok) throw new Error(`Wetter-API Fehler: HTTP ${res.status}`);
+  const data = await res.json();
+
+  // Find the hour index closest to rideTime
+  const times = data.hourly.time; // ["2024-04-03T14:00", ...]
+  const rideISO = toLocalISO(rideTime).slice(0, 16); // "YYYY-MM-DDTHH:MM"
+  let idx = times.findIndex(t => t >= rideISO);
+  if (idx < 0) idx = times.length - 1;
+
+  // Find today's sunrise/sunset
+  const rideDate = toLocalISO(rideTime).slice(0, 10);
+  const dayIdx = data.daily.time.findIndex(d => d === rideDate);
+
+  return {
+    time: times[idx],
+    temp: data.hourly.temperature_2m[idx],
+    apparentTemp: data.hourly.apparent_temperature[idx],
+    precipProb: data.hourly.precipitation_probability[idx],
+    precip: data.hourly.precipitation[idx],
+    windSpeed: data.hourly.windspeed_10m[idx],
+    windGusts: data.hourly.windgusts_10m[idx],
+    visibility: data.hourly.visibility[idx],
+    weatherCode: data.hourly.weathercode[idx],
+    isDay: data.hourly.is_day[idx],
+    sunrise: dayIdx >= 0 ? data.daily.sunrise[dayIdx] : null,
+    sunset: dayIdx >= 0 ? data.daily.sunset[dayIdx] : null,
+    timezone: data.timezone,
+    lat, lon
+  };
+}
+
+async function getHourlyForecast(lat, lon, rideTime) {
+  const params = new URLSearchParams({
+    latitude: lat.toFixed(5),
+    longitude: lon.toFixed(5),
+    hourly: [
+      'temperature_2m','apparent_temperature','precipitation_probability',
+      'precipitation','windspeed_10m','windgusts_10m','weathercode','is_day'
+    ].join(','),
+    timezone: 'auto',
+    forecast_days: '3'
+  });
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+  if (!res.ok) throw new Error(`Stündliche Vorhersage Fehler: HTTP ${res.status}`);
+  const data = await res.json();
+
+  const rideISO = toLocalISO(rideTime).slice(0, 16);
+  let startIdx = data.hourly.time.findIndex(t => t >= rideISO);
+  if (startIdx < 0) startIdx = 0;
+
+  const hours = [];
+  for (let i = startIdx; i < Math.min(startIdx + 12, data.hourly.time.length); i++) {
+    hours.push({
+      time: data.hourly.time[i],
+      temp: data.hourly.temperature_2m[i],
+      apparentTemp: data.hourly.apparent_temperature[i],
+      precipProb: data.hourly.precipitation_probability[i],
+      precip: data.hourly.precipitation[i],
+      windSpeed: data.hourly.windspeed_10m[i],
+      windGusts: data.hourly.windgusts_10m[i],
+      weatherCode: data.hourly.weathercode[i],
+      isDay: data.hourly.is_day[i]
+    });
+  }
+  return hours;
+}
+
+// ── API: Reverse Geocode ──────────────────────────────────────────────────────
+async function reverseGeocode(lat, lon) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&zoom=10&accept-language=de`;
+    const res = await fetch(url, { headers: { 'User-Agent': 'MotoWeatherApp/1.0' } });
+    if (!res.ok) return `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+    const data = await res.json();
+    const addr = data.address || {};
+    return addr.city || addr.town || addr.village || addr.municipality
+      || addr.county || addr.state || data.display_name?.split(',')[0]
+      || `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+  } catch {
+    return `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+  }
+}
+
+// ── Route Sampling ────────────────────────────────────────────────────────────
+function samplePoints(coords, n) {
+  if (coords.length <= n) return coords;
+  const step = (coords.length - 1) / (n - 1);
+  const result = [];
+  for (let i = 0; i < n; i++) {
+    result.push(coords[Math.round(i * step)]);
+  }
+  return result;
+}
+
+// ── Evaluation ────────────────────────────────────────────────────────────────
+function evaluatePoint(w) {
+  const issues = [];
+  let status = 'good';
+
+  function grade(value, goodThresh, badThresh, label, unit, invert = false) {
+    // invert=true means lower is better (e.g. precipitation)
+    const isBad = invert ? value > badThresh : value < badThresh;
+    const isCaution = invert ? value > goodThresh : value < goodThresh;
+    if (isBad) {
+      if (status !== 'bad') status = 'bad';
+      return true;
+    } else if (isCaution) {
+      if (status === 'good') status = 'caution';
+      return true;
+    }
+    return false;
+  }
+
+  // Temperature
+  if (w.temp < 4) {
+    status = 'bad';
+    issues.push(`Frost: ${w.temp.toFixed(1)}°C`);
+  } else if (w.temp < 10) {
+    if (status === 'good') status = 'caution';
+    issues.push(`Kalt: ${w.temp.toFixed(1)}°C`);
+  }
+
+  // Apparent temp
+  if (w.apparentTemp < 2) {
+    if (status !== 'bad') status = 'bad';
+    issues.push(`Gefühlt sehr kalt: ${w.apparentTemp.toFixed(1)}°C`);
+  } else if (w.apparentTemp < 8 && w.apparentTemp >= 2) {
+    if (status === 'good') status = 'caution';
+  }
+
+  // Precipitation probability
+  if (w.precipProb > 50) {
+    if (status !== 'bad') status = 'bad';
+    issues.push(`Regen: ${w.precipProb}%`);
+  } else if (w.precipProb > 20) {
+    if (status === 'good') status = 'caution';
+    issues.push(`Leichter Regen möglich: ${w.precipProb}%`);
+  }
+
+  // Precipitation amount
+  if (w.precip > 2) {
+    if (status !== 'bad') status = 'bad';
+    issues.push(`Starkniederschlag: ${w.precip.toFixed(1)}mm`);
+  } else if (w.precip > 0.5) {
+    if (status === 'good') status = 'caution';
+  }
+
+  // Wind speed
+  if (w.windSpeed > 50) {
+    if (status !== 'bad') status = 'bad';
+    issues.push(`Sturm: ${w.windSpeed.toFixed(0)} km/h`);
+  } else if (w.windSpeed > 30) {
+    if (status === 'good') status = 'caution';
+    issues.push(`Starker Wind: ${w.windSpeed.toFixed(0)} km/h`);
+  }
+
+  // Visibility
+  const visKm = (w.visibility || 10000) / 1000;
+  if (visKm < 1) {
+    if (status !== 'bad') status = 'bad';
+    issues.push(`Schlechte Sicht: ${visKm.toFixed(1)} km`);
+  } else if (visKm < 5) {
+    if (status === 'good') status = 'caution';
+    issues.push(`Eingeschränkte Sicht: ${visKm.toFixed(1)} km`);
+  }
+
+  return { status, issues };
+}
+
+// ── Overall Recommendation ────────────────────────────────────────────────────
+function overallRecommendation(evaluations) {
+  const badCount = evaluations.filter(e => e.status === 'bad').length;
+  const cautionCount = evaluations.filter(e => e.status === 'caution').length;
+
+  if (badCount > 0) {
+    return { label: 'Nein', cls: 'bad', icon: '🚫',
+      title: 'Nicht empfohlen',
+      subtitle: `${badCount} Punkt${badCount > 1 ? 'e' : ''} mit gefährlichen Bedingungen` };
+  }
+  if (cautionCount >= 2) {
+    return { label: 'Vielleicht', cls: 'caution', icon: '⚠️',
+      title: 'Mit Vorsicht',
+      subtitle: `${cautionCount} Punkte mit eingeschränkten Bedingungen` };
+  }
+  return { label: 'Ja', cls: 'good', icon: '✅',
+    title: 'Gute Fahrtbedingungen',
+    subtitle: 'Route ist für Motorradfahren geeignet' };
+}
+
+// ── Warnings ──────────────────────────────────────────────────────────────────
+function collectWarnings(weathers, evaluations, rideTime) {
+  const warnings = [];
+
+  // Crosswind / gusts > 50 km/h
+  const crosswindPts = weathers.filter(w => w.windGusts > 50);
+  if (crosswindPts.length > 0) {
+    const maxGusts = Math.max(...crosswindPts.map(w => w.windGusts));
+    warnings.push({
+      icon: '💨',
+      text: `Sturmböen bis ${maxGusts.toFixed(0)} km/h an ${crosswindPts.length} Punkt${crosswindPts.length > 1 ? 'en' : ''} — Seitenwind-Gefahr!`,
+      danger: true
+    });
+  }
+
+  // Frost risk
+  const frostPts = weathers.filter(w => w.temp < 4);
+  if (frostPts.length > 0) {
+    const minTemp = Math.min(...frostPts.map(w => w.temp));
+    warnings.push({
+      icon: '🧊',
+      text: `Frostgefahr: Temperaturen bis ${minTemp.toFixed(1)}°C — Glatteisgefahr auf der Fahrbahn!`,
+      danger: true
+    });
+  }
+
+  // Aquaplaning
+  const aquaPts = weathers.filter(w => w.precip > 2 && w.precipProb > 60);
+  if (aquaPts.length > 0) {
+    warnings.push({
+      icon: '🌊',
+      text: `Aquaplaning-Gefahr: Starkregen an ${aquaPts.length} Punkt${aquaPts.length > 1 ? 'en' : ''} (>${Math.max(...aquaPts.map(w=>w.precip)).toFixed(1)}mm)`,
+      danger: true
+    });
+  }
+
+  // Low sun glare (sunrise/sunset ±1h)
+  const rideMs = rideTime.getTime();
+  const glareWarnings = new Set();
+  for (const w of weathers) {
+    if (w.sunrise) {
+      const srMs = new Date(w.sunrise).getTime();
+      if (Math.abs(rideMs - srMs) < 3600000) glareWarnings.add('sunrise');
+    }
+    if (w.sunset) {
+      const ssMs = new Date(w.sunset).getTime();
+      if (Math.abs(rideMs - ssMs) < 3600000) glareWarnings.add('sunset');
+    }
+  }
+  if (glareWarnings.has('sunrise')) {
+    warnings.push({ icon: '🌅', text: 'Sonnenaufgang-Blendung möglich (±1h) — tiefstehende Sonne!', danger: false });
+  }
+  if (glareWarnings.has('sunset')) {
+    warnings.push({ icon: '🌇', text: 'Sonnenuntergang-Blendung möglich (±1h) — tiefstehende Sonne!', danger: false });
+  }
+
+  // General rain warning (non-aquaplaning)
+  if (aquaPts.length === 0) {
+    const rainPts = weathers.filter(w => w.precipProb > 40);
+    if (rainPts.length > 0) {
+      warnings.push({ icon: '🌧', text: `Regenwahrscheinlichkeit >40% an ${rainPts.length} Wegpunkt${rainPts.length>1?'en':''}`, danger: false });
+    }
+  }
+
+  return warnings;
+}
+
+// ── Rendering ─────────────────────────────────────────────────────────────────
+function renderMarkers(sampled, evaluations) {
+  sampled.forEach(([lon, lat], i) => {
+    const ev = evaluations[i];
+    const color = ev.status === 'good' ? '#22c55e' : ev.status === 'caution' ? '#f59e0b' : '#ef4444';
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        width:28px;height:28px;
+        border-radius:50%;
+        background:${color};
+        border:2px solid #fff;
+        display:flex;align-items:center;justify-content:center;
+        font-size:11px;font-weight:700;color:#fff;
+        box-shadow:0 2px 6px rgba(0,0,0,0.5);
+        line-height:1;
+      ">${i + 1}</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
+    });
+    L.marker([lat, lon], { icon }).addTo(markerLayer);
+  });
+}
+
+function renderRecommendation(rec) {
+  const el = document.getElementById('recommendation');
+  el.className = rec.cls;
+  document.getElementById('rec-icon').textContent = rec.icon;
+  const label = document.getElementById('rec-label');
+  label.textContent = rec.label;
+  label.className = `rec-label ${rec.cls}`;
+  document.getElementById('rec-title').textContent = rec.title;
+  document.getElementById('rec-subtitle').textContent = rec.subtitle;
+  el.style.display = 'block';
+}
+
+function renderWarnings(warnings) {
+  const el = document.getElementById('warnings');
+  const list = document.getElementById('warnings-list');
+  if (warnings.length === 0) { el.style.display = 'none'; return; }
+  list.innerHTML = warnings.map(w =>
+    `<div class="warning-chip${w.danger ? ' danger' : ''}">
+      <span class="warning-icon">${w.icon}</span>
+      <span>${w.text}</span>
+    </div>`
+  ).join('');
+  el.style.display = 'block';
+}
+
+function renderTable(sampled, names, weathers, evaluations) {
+  const tbody = document.getElementById('waypoints-body');
+  tbody.innerHTML = weathers.map((w, i) => {
+    const ev = evaluations[i];
+    const visKm = ((w.visibility || 10000) / 1000).toFixed(1);
+    const issues = ev.issues.join(', ');
+    return `<tr>
+      <td><span class="num-badge ${ev.status}">${i + 1}</span></td>
+      <td>
+        <span class="place-name" title="${escHtml(names[i])}">${escHtml(names[i])}</span>
+        ${issues ? `<br><span class="reasons">${escHtml(issues)}</span>` : ''}
+      </td>
+      <td>${w.temp != null ? w.temp.toFixed(1) + '°C' : '—'}</td>
+      <td>${w.apparentTemp != null ? w.apparentTemp.toFixed(1) + '°C' : '—'}</td>
+      <td>${w.precipProb != null ? w.precipProb + '%' : '—'}</td>
+      <td>${w.precip != null ? w.precip.toFixed(1) + ' mm' : '—'}</td>
+      <td>${w.windSpeed != null ? w.windSpeed.toFixed(0) + ' km/h' : '—'}</td>
+      <td>${w.windGusts != null ? w.windGusts.toFixed(0) + ' km/h' : '—'}</td>
+      <td>${visKm} km</td>
+      <td><span class="status-dot ${ev.status}"></span></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('waypoints').style.display = 'block';
+}
+
+function renderHourly(hours, rideTime) {
+  if (hours.length === 0) return;
+
+  // Evaluate each hour
+  const evals = hours.map(h => evaluatePoint(h));
+
+  // Find best consecutive window of 'good' hours
+  let bestStart = -1, bestLen = 0, curStart = -1, curLen = 0;
+  for (let i = 0; i < evals.length; i++) {
+    if (evals[i].status === 'good') {
+      if (curStart < 0) { curStart = i; curLen = 1; }
+      else curLen++;
+      if (curLen > bestLen) { bestLen = curLen; bestStart = curStart; }
+    } else {
+      curStart = -1; curLen = 0;
+    }
+  }
+
+  const strip = document.getElementById('forecast-strip');
+  strip.innerHTML = hours.map((h, i) => {
+    const ev = evals[i];
+    const isInBest = bestLen > 1 && i >= bestStart && i < bestStart + bestLen;
+    const timeLabel = h.time.slice(11, 16);
+    const icon = weatherIcon(h.weatherCode, h.isDay);
+    const tempCls = ev.status;
+    const winCls = isInBest ? 'best-window' : ev.status === 'caution' ? 'caution-window' : ev.status === 'bad' ? 'bad-window' : '';
+
+    return `<div class="hour-card ${winCls}">
+      <div class="hour-time">${timeLabel}</div>
+      <div class="hour-icon">${icon}</div>
+      <div class="hour-temp ${tempCls}">${h.temp != null ? h.temp.toFixed(0) + '°' : '—'}</div>
+      <div class="hour-detail">
+        🌧 ${h.precipProb != null ? h.precipProb : '?'}%<br>
+        💨 ${h.windSpeed != null ? h.windSpeed.toFixed(0) : '?'} km/h
+      </div>
+    </div>`;
+  }).join('');
+
+  if (bestLen > 1) {
+    document.getElementById('best-label').style.display = 'block';
+  }
+  document.getElementById('hourly').style.display = 'block';
+}
+
+// ── Weather Icons (WMO codes) ─────────────────────────────────────────────────
+function weatherIcon(code, isDay) {
+  if (code == null) return '🌡';
+  if (code === 0) return isDay ? '☀️' : '🌙';
+  if (code <= 2) return isDay ? '⛅' : '🌙';
+  if (code === 3) return '☁️';
+  if (code <= 49) return '🌫'; // fog/mist
+  if (code <= 59) return '🌦'; // drizzle
+  if (code <= 69) return '🌧'; // rain
+  if (code <= 79) return '❄️'; // snow
+  if (code <= 84) return '🌧'; // rain showers
+  if (code <= 86) return '🌨'; // snow showers
+  if (code <= 99) return '⛈'; // thunderstorm
+  return '🌡';
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+function setStatus(msg) {
+  const bar = document.getElementById('status-bar');
+  bar.className = 'status-bar loading';
+  document.getElementById('status-text').textContent = msg;
+  document.getElementById('spinner').style.display = 'block';
+}
+
+function showError(msg) {
+  const bar = document.getElementById('status-bar');
+  bar.className = 'status-bar error';
+  document.getElementById('spinner').style.display = 'none';
+  document.getElementById('status-text').textContent = '✕ ' + msg;
+}
+
+function clearStatus() {
+  document.getElementById('status-bar').className = 'status-bar';
+}
+
+function hideResults() {
+  ['recommendation','warnings','waypoints','hourly'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+  document.getElementById('best-label').style.display = 'none';
+  document.getElementById('waypoints-body').innerHTML = '';
+  document.getElementById('forecast-strip').innerHTML = '';
+  document.getElementById('warnings-list').innerHTML = '';
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function toLocalISO(date) {
+  // Returns "YYYY-MM-DDTHH:MM" in local time
+  const pad = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+</script>
+</body>
+</html>
