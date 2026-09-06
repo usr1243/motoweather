@@ -1,7 +1,7 @@
 # 🏍️ Moto Weather Route
 
-**Wetter entlang der Motorrad-Route statt nur am Ziel — Start, Ziel und Fahrtzeit eingeben, das Wetter für die ganze Strecke prüfen.**
-_Weather along the whole motorcycle route, not just at the destination — enter start, destination and departure time to check the weather across the entire ride._
+**Normale Wetter-Apps zeigen das Wetter an einem Ort — beim Motorradfahren zählt die ganze Strecke. Diese App prüft das Wetter entlang der Route zur Fahrtzeit: Start, Ziel und Zeit eingeben, fertig.**
+_Normal weather apps show the weather at one spot — on a motorcycle the whole route is what matters. This app checks the weather along the route at ride time: enter start, destination and time, done._
 
 ![Screenshot](docs/screenshot.png)
 
@@ -9,11 +9,11 @@ _Weather along the whole motorcycle route, not just at the destination — enter
 
 ## 🇩🇪 Deutsch
 
-### Was ist das?
-Eine kleine Web-App für Motorradfahrer: Sie plant eine Route und prüft das Wetter **entlang der Strecke** zur geplanten Fahrtzeit — nicht nur am Start- und Zielort. So sieht man vorher, ob man unterwegs in einen Regenschauer fährt.
+### Das Problem
+Normale Wetter-Apps zeigen das Wetter an einem Ort. Beim Motorradfahren ist aber die **Strecke** entscheidend: In München kann die Sonne scheinen, während es 60 km weiter schüttet. Man will vorher wissen, ob man unterwegs in einen Regenschauer fährt.
 
-### Warum habe ich das gebaut?
-Normale Wetter-Apps zeigen das Wetter an einem Ort. Beim Motorradfahren ist aber die **Strecke** entscheidend: In München kann die Sonne scheinen, während es 60 km weiter schüttet. Ich wollte auf einen Blick sehen, wie das Wetter über die ganze Route zur Fahrtzeit aussieht.
+### Die Lösung
+Eine kleine Web-App, die eine Route plant und das Wetter **entlang der Strecke** zur geplanten Fahrtzeit prüft — nicht nur am Start- und Zielort. Auf einen Blick sieht man auf der Karte, wo es unterwegs nass wird.
 
 ### Wie funktioniert es?
 - **Routing:** OpenRouteService berechnet die Strecke zwischen Start und Ziel.
@@ -23,11 +23,11 @@ Normale Wetter-Apps zeigen das Wetter an einem Ort. Beim Motorradfahren ist aber
 
 ## 🇬🇧 English
 
-### What is it?
-A small web app for motorcyclists: it plans a route and checks the weather **along the way** at your planned departure time — not just at start and destination. So you know in advance whether you'll ride into a shower.
+### The problem
+Normal weather apps show the weather at one location. On a motorcycle the **route** is what matters: it can be sunny in Munich while it pours 60 km down the road. You want to know in advance whether you'll ride into a shower.
 
-### Why I built it
-Normal weather apps show the weather at one location. On a motorcycle the **route** is what matters: it can be sunny in Munich while it pours 60 km down the road. I wanted to see at a glance how the weather looks across the whole route at ride time.
+### The solution
+A small web app that plans a route and checks the weather **along the way** at your planned departure time — not just at start and destination. The map shows at a glance where it turns wet en route.
 
 ### How it works
 - **Routing:** OpenRouteService computes the path between start and destination.
