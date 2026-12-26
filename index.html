@@ -133,6 +133,7 @@
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
   /* ── Map ── */
+  .dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5); }
   #map {
     height: 420px;
     border-radius: var(--radius);
@@ -447,7 +448,6 @@
 
 // ── Config ──────────────────────────────────────────────────────────────────
 const SAMPLE_COUNT = 8;
-const NOMINATIM_DELAY = 250; // ms between reverse geocode calls
 
 // ── State ───────────────────────────────────────────────────────────────────
 let map, routeLayer, markerLayer;
@@ -462,9 +462,10 @@ let map, routeLayer, markerLayer;
 
   // Init Leaflet map
   map = L.map('map', { zoomControl: true }).setView([48.1, 11.6], 7);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    attribution: '© OpenStreetMap contributors © CARTO',
-    maxZoom: 19
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende, Route: OSRM/FOSSGIS, Suche: Photon, Wetter: <a href="https://open-meteo.com/">Open-Meteo</a>',
+    maxZoom: 19,
+    className: 'dark-tiles'
   }).addTo(map);
 
   routeLayer = L.layerGroup().addTo(map);
@@ -480,7 +481,6 @@ let map, routeLayer, markerLayer;
 
 // ── Main entry ───────────────────────────────────────────────────────────────
 async function checkRoute() {
-  const orsKey = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjM3ZWRhMTU0ZjdjYzQ5ODhiYTVmYzg2OTYyYTE5N2FhIiwiaCI6Im11cm11cjY0In0=';
   const startText = document.getElementById('start').value.trim();
   const endText = document.getElementById('end').value.trim();
   const rideTimeStr = document.getElementById('ride-time').value;
@@ -498,13 +498,12 @@ async function checkRoute() {
   try {
     setStatus('Geocodiere Adressen…');
     const [fromCoord, toCoord] = await Promise.all([
-      geocode(startText, orsKey),
-      geocode(endText, orsKey)
+      geocode(startText),
+      geocode(endText)
     ]);
 
     setStatus('Berechne Route…');
-    const routeData = await getRoute(fromCoord, toCoord, orsKey);
-    const coords = routeData.features[0].geometry.coordinates; // [lon,lat]
+    const coords = await getRoute(fromCoord, toCoord); // [lon,lat]
 
     // Draw route
     const latlngs = coords.map(c => [c[1], c[0]]);
@@ -521,12 +520,7 @@ async function checkRoute() {
 
     setStatus('Reverse-Geocodiere Wegpunkte…');
     const names = [];
-    for (let i = 0; i < sampled.length; i++) {
-      const [lon, lat] = sampled[i];
-      const name = await reverseGeocode(lat, lon);
-      names.push(name);
-      if (i < sampled.length - 1) await sleep(NOMINATIM_DELAY);
-    }
+    for (const [lon, lat] of sampled) names.push(await reverseGeocode(lat, lon)); // nacheinander, der Dienst ist gratis
 
     // Evaluate each point
     const evaluations = weathers.map(evaluatePoint);
@@ -561,10 +555,9 @@ async function checkRoute() {
 }
 
 // ── API: Geocoding ────────────────────────────────────────────────────────────
-async function geocode(text, apiKey) {
-  const url = `https://api.openrouteservice.org/geocode/search?api_key=${encodeURIComponent(apiKey)}&text=${encodeURIComponent(text)}&size=1&lang=de`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Geocoding fehlgeschlagen für "${text}": HTTP ${res.status}`);
+async function geocode(text) {
+  const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&limit=1&lang=de`);
+  if (!res.ok) throw new Error(`Ortssuche fehlgeschlagen für "${text}": HTTP ${res.status}`);
   const data = await res.json();
   if (!data.features || data.features.length === 0) {
     throw new Error(`Ort nicht gefunden: "${text}"`);
@@ -573,21 +566,11 @@ async function geocode(text, apiKey) {
 }
 
 // ── API: Routing ──────────────────────────────────────────────────────────────
-async function getRoute(from, to, apiKey) {
-  const url = `https://api.openrouteservice.org/v2/directions/driving-car/geojson`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Authorization': apiKey,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ coordinates: [from, to] })
-  });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`Routing fehlgeschlagen: HTTP ${res.status}. ${errText.slice(0, 120)}`);
-  }
-  return res.json();
+async function getRoute(from, to) {
+  const res = await fetch(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${from.join(',')};${to.join(',')}?overview=full&geometries=geojson`);
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || data.code !== 'Ok') throw new Error('Keine Strasse zwischen Start und Ziel gefunden.');
+  return data.routes[0].geometry.coordinates; // [lon, lat]
 }
 
 // ── API: Weather ──────────────────────────────────────────────────────────────
@@ -673,29 +656,28 @@ async function getHourlyForecast(lat, lon, rideTime) {
 
 // ── API: Reverse Geocode ──────────────────────────────────────────────────────
 async function reverseGeocode(lat, lon) {
+  const fallback = `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&zoom=10&accept-language=de`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'MotoWeatherApp/1.0' } });
-    if (!res.ok) return `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
-    const data = await res.json();
-    const addr = data.address || {};
-    return addr.city || addr.town || addr.village || addr.municipality
-      || addr.county || addr.state || data.display_name?.split(',')[0]
-      || `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+    const res = await fetch(`https://photon.komoot.io/reverse?lon=${lon.toFixed(5)}&lat=${lat.toFixed(5)}&lang=de`);
+    if (!res.ok) return fallback;
+    const p = (await res.json()).features?.[0]?.properties || {};
+    return p.city || (p.osm_key === 'place' && p.name) || p.county || p.state || fallback;
   } catch {
-    return `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+    return fallback;
   }
 }
 
 // ── Route Sampling ────────────────────────────────────────────────────────────
 function samplePoints(coords, n) {
   if (coords.length <= n) return coords;
-  const step = (coords.length - 1) / (n - 1);
-  const result = [];
-  for (let i = 0; i < n; i++) {
-    result.push(coords[Math.round(i * step)]);
+  // gleiche Abstände auf der Strasse, nicht gleiche Anzahl Punkte: In Kurven liegen sie viel dichter
+  const run = [0];
+  for (let i = 1; i < coords.length; i++) {
+    const [x1, y1] = coords[i - 1], [x2, y2] = coords[i];
+    run.push(run[i - 1] + Math.hypot((x2 - x1) * Math.cos(y1 * Math.PI / 180), y2 - y1));
   }
-  return result;
+  const total = run[run.length - 1];
+  return Array.from({ length: n }, (_, i) => coords[Math.max(0, run.findIndex(d => d >= total * i / (n - 1) - 1e-12))]);
 }
 
 // ── Evaluation ────────────────────────────────────────────────────────────────
@@ -1037,9 +1019,6 @@ function toLocalISO(date) {
   return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
 </script>
 </body>
 </html>

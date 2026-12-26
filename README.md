@@ -1,44 +1,42 @@
-# 🏍️ Moto Weather Route
+# Moto Weather Route
 
-**Normale Wetter-Apps zeigen das Wetter an einem Ort — beim Motorradfahren zählt die ganze Strecke. Diese App prüft das Wetter entlang der Route zur Fahrtzeit: Start, Ziel und Zeit eingeben, fertig.**
-_Normal weather apps show the weather at one spot — on a motorcycle the whole route is what matters. This app checks the weather along the route at ride time: enter start, destination and time, done._
+Prüft das Wetter entlang einer Motorradstrecke, zur Uhrzeit der Fahrt. Start, Ziel und Zeit eingeben genügt.
+_Checks the weather along a motorcycle route at the time you plan to ride. Enter start, destination and time._
 
-![Screenshot](docs/screenshot.png)
+**Ausprobieren / Try it:** https://usr1243.github.io/motoweather/
 
----
+![Karte mit acht Wegpunkten zwischen Basel und Andermatt](docs/screenshot.png)
 
-## 🇩🇪 Deutsch
+## Deutsch
 
 ### Das Problem
-Normale Wetter-Apps zeigen das Wetter an einem Ort. Beim Motorradfahren ist aber die **Strecke** entscheidend: In München kann die Sonne scheinen, während es 60 km weiter schüttet. Man will vorher wissen, ob man unterwegs in einen Regenschauer fährt.
+Eine normale Wetter-App zeigt das Wetter an einem Ort. Auf dem Motorrad ist man aber zwei Stunden unterwegs, und am Start kann die Sonne scheinen, während es 60 km weiter regnet.
 
 ### Die Lösung
-Eine kleine Web-App, die eine Route plant und das Wetter **entlang der Strecke** zur geplanten Fahrtzeit prüft — nicht nur am Start- und Zielort. Auf einen Blick sieht man auf der Karte, wo es unterwegs nass wird.
+Die App berechnet die Strecke, setzt acht Punkte in gleichen Abständen darauf und holt für jeden die Vorhersage zur gewählten Uhrzeit. Auf der Karte sieht man, wo es nass, kalt oder windig wird. Oben steht eine einfache Empfehlung: Ja, Vielleicht oder Nein.
 
-### Wie funktioniert es?
-- **Routing:** OpenRouteService berechnet die Strecke zwischen Start und Ziel.
-- **Wetter:** entlang der Route werden Punkte abgetastet und für jeden die Vorhersage zur Fahrtzeit von Open-Meteo geholt.
-- **Karte:** Leaflet + OpenStreetMap zeigt Route und Wetterlage.
-- **Single-File:** eine HTML-Datei, kein Build.
+Alle Punkte werden zur gleichen Uhrzeit geprüft. Die Fahrzeit bis zum jeweiligen Punkt ist noch nicht eingerechnet.
 
-## 🇬🇧 English
+### Woher die Daten kommen
+| Was | Dienst |
+|---|---|
+| Orte suchen | Photon |
+| Strecke | OSRM auf dem Server von FOSSGIS |
+| Karte | Leaflet und OpenStreetMap |
+| Wetter | Open-Meteo |
+
+Keiner dieser Dienste braucht einen Schlüssel. Sie sind gratis und für kleine Projekte wie dieses gedacht.
+
+## English
 
 ### The problem
-Normal weather apps show the weather at one location. On a motorcycle the **route** is what matters: it can be sunny in Munich while it pours 60 km down the road. You want to know in advance whether you'll ride into a shower.
+A normal weather app shows one place. On a motorcycle you are on the road for two hours, and it can be sunny where you start while it rains 60 km further on.
 
 ### The solution
-A small web app that plans a route and checks the weather **along the way** at your planned departure time — not just at start and destination. The map shows at a glance where it turns wet en route.
+The app plans the route, puts eight evenly spaced points on it and fetches the forecast for each one at the chosen time. The map shows where it gets wet, cold or windy, and a simple recommendation at the top says yes, maybe or no.
 
-### How it works
-- **Routing:** OpenRouteService computes the path between start and destination.
-- **Weather:** points are sampled along the route and each one's forecast at departure time is fetched from Open-Meteo.
-- **Map:** Leaflet + OpenStreetMap renders route and conditions.
-- **Single-file:** one HTML file, no build.
+All points are checked for the same time of day. The riding time to each point is not included yet.
 
----
-
-## Tech
-`Vanilla JS` · `Leaflet` · `OpenRouteService API` · `Open-Meteo API`
-
-## Nutzen / Run
-`index.html` im Browser öffnen. / Open `index.html` in a browser.
+## Benutzen / Run
+Eine einzige Datei, kein Bau nötig: `index.html` im Browser öffnen.
+One file, no build step: open `index.html` in a browser.
